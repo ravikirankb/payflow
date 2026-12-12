@@ -64,7 +64,7 @@ Creates a new payment.
 ### Example request
 
 ```bash
-curl -X POST http://localhost:8080/payments \
+curl -X POST http://localhost:8080/v1/payments \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: payment-request-001" \
   -d '{
