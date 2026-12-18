@@ -15,6 +15,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/ravikirankb/payflow/internal/cache"
+	"github.com/ravikirankb/payflow/internal/model"
 	"github.com/ravikirankb/payflow/internal/repository"
 	"github.com/ravikirankb/payflow/internal/utils"
 )
@@ -629,5 +630,104 @@ func TestCreatePayment_ConcurrentMismatchedPayloads(t *testing.T) {
 	}
 	if idempotencyCount != 1 {
 		t.Fatalf("expected exactly 1 idempotency row, got %d", idempotencyCount)
+	}
+}
+
+func TestTransitionPayment_Success(t *testing.T) {
+	svc, db := setupTestService(t)
+	defer db.Close()
+
+	ctx := context.Background()
+	key := fmt.Sprintf("%s-%d", t.Name(), time.Now().UnixNano())
+	defer cleanupByIdempotencyKey(t, db, key)
+
+	var (
+		amount   int64  = 1000
+		currency string = "USD"
+	)
+
+	payment, err := svc.CreatePayment(ctx, amount, currency, key, utils.GenerateRequestHash(amount, currency))
+
+	if err != nil {
+		t.Fatalf("payment creation failed: %v", err)
+	}
+
+	if err := svc.TransitionPayment(ctx, payment.Payment.ID, model.Processing); err != nil {
+		t.Fatalf("payment transition failed: %v", err)
+	}
+
+	var status model.PaymentStatus
+
+	err = db.QueryRowContext(
+		ctx,
+		`SELECT status FROM payments WHERE id = $1`,
+		payment.Payment.ID,
+	).Scan(&status)
+
+	if err != nil {
+		t.Fatalf("failed to fetch payment status: %v", err)
+	}
+
+	if status != model.Processing {
+		t.Errorf("expected status %s, got %s", model.Processing, status)
+	}
+}
+
+func TestTransitionPayment_InvalidTransition(t *testing.T) {
+	svc, db := setupTestService(t)
+	defer db.Close()
+
+	ctx := context.Background()
+	key := fmt.Sprintf("%s-%d", t.Name(), time.Now().UnixNano())
+	defer cleanupByIdempotencyKey(t, db, key)
+
+	amount := int64(1000)
+	currency := "USD"
+
+	payment, err := svc.CreatePayment(
+		ctx,
+		amount,
+		currency,
+		key,
+		utils.GenerateRequestHash(amount, currency),
+	)
+	if err != nil {
+		t.Fatalf("payment creation failed: %v", err)
+	}
+
+	err = svc.TransitionPayment(ctx, payment.Payment.ID, model.Succeeded)
+
+	if !errors.Is(err, ErrInvalidPaymentTransition) {
+		t.Fatalf("expected invalid payment transition error, got %v", err)
+	}
+
+	var status model.PaymentStatus
+
+	err = db.QueryRowContext(
+		ctx,
+		`SELECT status FROM payments WHERE id = $1`,
+		payment.Payment.ID,
+	).Scan(&status)
+
+	if err != nil {
+		t.Fatalf("failed to fetch payment status: %v", err)
+	}
+
+	if status != model.Pending {
+		t.Errorf("expected status %s, got %s", model.Pending, status)
+	}
+}
+
+func TestTransitionPayment_NotFound(t *testing.T) {
+	svc, db := setupTestService(t)
+	defer db.Close()
+
+	ctx := context.Background()
+	paymentID := uuid.NewString()
+
+	err := svc.TransitionPayment(ctx, paymentID, model.Processing)
+
+	if !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("expected not found error, got %v", err)
 	}
 }

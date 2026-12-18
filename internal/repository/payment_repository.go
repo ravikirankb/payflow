@@ -133,3 +133,30 @@ func (r *PaymentRepository) GetByIDTx(ctx context.Context, tx *sql.Tx, id string
 
 	return &p, nil
 }
+
+func (r *PaymentRepository) UpdateStatusTx(ctx context.Context, tx *sql.Tx, paymentID string, from model.PaymentStatus, to model.PaymentStatus,
+) (bool, error) {
+
+	if !model.CanTransition(from, to) {
+		return false, nil
+	}
+
+	query := `
+		UPDATE payments
+	SET status = $1
+	WHERE id = $2 AND status = $3
+	`
+
+	result, err := tx.ExecContext(ctx, query, to, paymentID, from)
+	if err != nil {
+		return false, ClassifyError(err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return false, ClassifyError(err)
+	}
+
+	return rowsAffected == 1, nil
+
+}
