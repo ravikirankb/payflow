@@ -45,7 +45,7 @@ func setupTestService(t *testing.T) (*PaymentService, *sql.DB) {
 
 	if err := db.Ping(); err != nil {
 		db.Close()
-		t.Fatalf("failed to ping db: %v", err)
+		t.Skipf("postgres not available (run `make infra-up`): %v", err)
 	}
 
 	paymentRepo := repository.NewPaymentRepository(db)

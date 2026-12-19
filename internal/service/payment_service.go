@@ -20,12 +20,36 @@ import (
 
 var PaymentConflictError = errors.New("request hash mismatch for idempotency key")
 
+// Interfaces are defined here, where they are used, so tests can supply fakes.
+type txBeginner interface {
+	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
+}
+
+type paymentStore interface {
+	CreateTx(ctx context.Context, tx *sql.Tx, payment *model.Payment) error
+	GetByIDTx(ctx context.Context, tx *sql.Tx, id string) (*model.Payment, error)
+}
+
+type idempotencyStore interface {
+	GetPaymentDetails(ctx context.Context, tx *sql.Tx, key string) (*model.IdempotencyKeys, error)
+	Save(ctx context.Context, tx *sql.Tx, key, paymentID, requestHash string) error
+}
+
+type outboxStore interface {
+	CreateTx(ctx context.Context, tx *sql.Tx, event *model.OutboxEvent) error
+}
+
+type idCache interface {
+	GetPaymentID(ctx context.Context, key string) (string, error)
+	SetPaymentID(ctx context.Context, key string, paymentID string) error
+}
+
 type PaymentService struct {
-	db              *sql.DB
-	paymentRepo     *repository.PaymentRepository
-	idempotencyRepo *repository.IdempotencyRepository
-	outboxRepo      *repository.OutboxRepository
-	paymentCache    *cache.PaymentCache
+	db              txBeginner
+	paymentRepo     paymentStore
+	idempotencyRepo idempotencyStore
+	outboxRepo      outboxStore
+	paymentCache    idCache
 }
 
 func NewPaymentService(
@@ -43,6 +67,11 @@ func NewPaymentService(
 }
 
 func (s *PaymentService) SetPaymentCache(c *cache.PaymentCache) {
+	// Avoid storing a typed-nil pointer in the interface, which would defeat nil checks.
+	if c == nil {
+		s.paymentCache = nil
+		return
+	}
 	s.paymentCache = c
 }
 
