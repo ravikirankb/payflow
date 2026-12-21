@@ -257,6 +257,7 @@ func (s *PaymentService) TransitionPayment(
 		return err
 	}
 
+	// database concurrency check. if there is a change in status by concurrent request show this error.
 	if !status {
 		return ErrPaymentStatusChanged
 	}
