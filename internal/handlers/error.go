@@ -91,6 +91,20 @@ func mapError(err error) (int, APIError, http.Header) {
 		}, nil
 	}
 
+	if errors.Is(err, service.ErrInvalidPaymentTransition) {
+		return http.StatusConflict, APIError{
+			Code:    "invalid_payment_transition",
+			Message: "invalid payment status transition",
+		}, nil
+	}
+
+	if errors.Is(err, service.ErrPaymentStatusChanged) {
+		return http.StatusConflict, APIError{
+			Code:    "payment_status_changed",
+			Message: "payment status changed concurrently",
+		}, nil
+	}
+
 	if errors.Is(err, repository.ErrAlreadyExists) {
 		return http.StatusConflict, APIError{Code: "already_exists", Message: "payment already exists"}, nil
 	}
