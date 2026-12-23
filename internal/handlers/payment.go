@@ -182,7 +182,7 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			ID:        payment.Payment.ID,
 			Amount:    payment.Payment.Amount,
 			Currency:  payment.Payment.Currency,
-			Status:    payment.Payment.Status,
+			Status:    string(payment.Payment.Status),
 			CreatedAt: payment.Payment.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
