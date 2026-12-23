@@ -478,3 +478,44 @@ func TestCreatePayment_BadRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestCreatePayment_ResponseJSONShape(t *testing.T) {
+	ctx := context.Background()
+
+	_, db := initPostgres(ctx, t)
+
+	handler := initHandler(t, db)
+
+	// create payment request
+	payload := CreatePaymentRequest{
+		Amount:   1250,
+		Currency: "USD",
+	}
+
+	payloadJSON, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("failed to marshal request body: %v", err)
+	}
+
+	// Send payment request.
+	rCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	recorder := sendRequest(rCtx, t, handler, payloadJSON, "shape-test-key")
+
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", recorder.Code)
+	}
+
+	// Assert exact JSON keys — snake_case expected
+	var body map[string]any
+	if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+
+	for _, key := range []string{"id", "amount", "currency", "status", "created_at"} {
+		if _, ok := body[key]; !ok {
+			t.Errorf("response missing key %q; got: %v", key, body)
+		}
+	}
+}

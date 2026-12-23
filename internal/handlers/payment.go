@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/ravikirankb/payflow/internal/model"
 	"github.com/ravikirankb/payflow/internal/service"
@@ -59,6 +60,14 @@ const maxPaymentAmount int64 = 100_000
 type CreatePaymentRequest struct {
 	Amount   int64  `json:"amount"`
 	Currency string `json:"currency"`
+}
+
+type PaymentResponse struct {
+	ID        string `json:"id"`
+	Amount    int64  `json:"amount"`
+	Currency  string `json:"currency"`
+	Status    string `json:"status"`
+	CreatedAt string `json:"created_at"`
 }
 
 func (req CreatePaymentRequest) Validate() error {
@@ -164,6 +173,12 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 		w.Header().Set("Idempotency-Replayed", replayed)
 		w.WriteHeader(status)
 
-		_ = json.NewEncoder(w).Encode(payment.Payment)
+		_ = json.NewEncoder(w).Encode(PaymentResponse{
+			ID:        payment.Payment.ID,
+			Amount:    payment.Payment.Amount,
+			Currency:  payment.Payment.Currency,
+			Status:    payment.Payment.Status,
+			CreatedAt: payment.Payment.CreatedAt.UTC().Format(time.RFC3339),
+		})
 	}
 }
