@@ -18,7 +18,11 @@ import (
 	"github.com/ravikirankb/payflow/internal/repository"
 )
 
-var PaymentConflictError = errors.New("request hash mismatch for idempotency key")
+var (
+	PaymentConflictError        = errors.New("request hash mismatch for idempotency key")
+	ErrInvalidPaymentTransition = errors.New("invalid payment status transition")
+	ErrPaymentStatusChanged     = errors.New("payment status changed concurrently")
+)
 
 // Interfaces are defined here, where they are used, so tests can supply fakes.
 type txBeginner interface {
@@ -181,7 +185,7 @@ func (s *PaymentService) CreatePayment(
 		ID:       uuid.NewString(),
 		Amount:   amount,
 		Currency: currency,
-		Status:   "PENDING",
+		Status:   model.Pending,
 	}
 
 	if err := s.paymentRepo.CreateTx(ctx, tx, payment); err != nil {
@@ -255,4 +259,41 @@ func (s *PaymentService) CreatePayment(
 	s.cachePaymentID(ctx, idempotencyKey, payment.ID)
 
 	return &PaymentResult{payment, false}, nil
+}
+
+func (s *PaymentService) TransitionPayment(
+	ctx context.Context,
+	paymentID string,
+	to model.PaymentStatus,
+) error {
+	tx, err := s.paymentRepo.BeginTx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	payment, err := s.paymentRepo.GetByIDTx(ctx, tx, paymentID)
+	if err != nil {
+		return err
+	}
+
+	if !model.CanTransition(payment.Status, to) {
+		return ErrInvalidPaymentTransition
+	}
+
+	status, err := s.paymentRepo.UpdateStatusTx(ctx, tx, paymentID, payment.Status, to)
+	if err != nil {
+		return err
+	}
+
+	// database concurrency check. if there is a change in status by concurrent request show this error.
+	if !status {
+		return ErrPaymentStatusChanged
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+
+	return nil
 }

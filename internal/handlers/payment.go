@@ -147,6 +147,11 @@ func CreatePayment(svc *service.PaymentService) http.HandlerFunc {
 			return
 		}
 
+		if err == service.ErrInvalidPaymentTransition {
+			respondError(w, r, err)
+			return
+		}
+
 		if err != nil {
 			respondError(w, r, err)
 			return

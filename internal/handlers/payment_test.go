@@ -478,3 +478,39 @@ func TestCreatePayment_BadRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestMapError_PaymentTransitionErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{
+			name:       "invalid payment transition",
+			err:        service.ErrInvalidPaymentTransition,
+			wantStatus: http.StatusConflict,
+			wantCode:   "invalid_payment_transition",
+		},
+		{
+			name:       "payment status changed concurrently",
+			err:        service.ErrPaymentStatusChanged,
+			wantStatus: http.StatusConflict,
+			wantCode:   "payment_status_changed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, apiErr, _ := mapError(tt.err)
+
+			if status != tt.wantStatus {
+				t.Errorf("expected status %d, got %d", tt.wantStatus, status)
+			}
+
+			if apiErr.Code != tt.wantCode {
+				t.Errorf("expected code %q, got %q", tt.wantCode, apiErr.Code)
+			}
+		})
+	}
+}

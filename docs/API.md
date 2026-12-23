@@ -152,6 +152,8 @@ Payment endpoint errors use the following JSON structure:
 | `400 Bad Request` | Missing idempotency key, invalid JSON, or invalid payment fields |
 | `405 Method Not Allowed` | Request method is not POST |
 | `409 Conflict` | An idempotency key is reused with a different payment payload |
+| `409 Conflict` |	Requested payment status transition is invalid |
+| `409 Conflict` |	Payment status changed concurrently; update was not applied |
 | `500 Internal Server Error` | Payment creation fails internally |
 
 ### Example: 409 Conflict
@@ -160,6 +162,21 @@ Payment endpoint errors use the following JSON structure:
 {
   "error": "request hash mismatch for idempotency key"
 }
+
+{
+  "error": {
+    "code": "invalid_payment_transition",
+    "message": "invalid payment status transition"
+  }
+}
+
+{
+  "error": {
+    "code": "payment_status_changed",
+    "message": "payment status changed concurrently"
+  }
+}
+
 ```
 
 ## 5. Idempotency
@@ -232,6 +249,26 @@ Exposes application metrics in Prometheus format.
 Useful for monitoring HTTP request metrics and payment creation metrics.
 
 The metrics endpoint is intended for Prometheus scraping and application observability.
+
+## 7. Payment Lifecycle
+
+Payments follow a controlled state-transition model.
+
+| Current Status | Allowed Next Status |
+|---|---|
+| `PENDING` | `PROCESSING`, `FAILED` |
+| `PROCESSING` | `SUCCEEDED`, `FAILED` |
+| `SUCCEEDED` | None |
+| `FAILED` | None |
+
+Invalid transitions are rejected with `409 Conflict`.
+
+Payment status updates use conditional database updates to prevent
+stale concurrent operations from overwriting a newer status.
+
+If a concurrent status change occurs, the API returns
+`payment_status_changed`. Clients should retrieve the latest
+payment state before deciding whether to attempt another operation.
 
 ---
 
