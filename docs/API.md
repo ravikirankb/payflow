@@ -127,23 +127,41 @@ curl -X POST http://localhost:8080/v1/payments \
 
 ```json
 {
-  "ID": "payment-id",
-  "Amount": 1250,
-  "Currency": "USD",
-  "Status": "PENDING",
-  "CreatedAt": "2026-12-08T12:00:00Z"
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "amount": 1250,
+  "currency": "USD",
+  "status": "PENDING",
+  "created_at": "2026-12-08T12:00:00Z"
 }
 ```
 
-The response fields reflect the current Go `Payment` model.
+The response fields reflect the `PaymentResponse` type (`internal/handlers/payment.go`).
 
 ## 4. Error Responses
 
-Payment endpoint errors use the following JSON structure:
+Payment endpoint errors use the following JSON structure (see `ErrorResponse` in `internal/handlers/error.go`):
 
 ```json
 {
-  "error": "error message"
+  "error": {
+    "code": "error_code",
+    "message": "human-readable message",
+    "details": null
+  }
+}
+```
+
+`details` is omitted when empty. For validation failures it contains an array of field errors:
+
+```json
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "request validation failed",
+    "details": [
+      { "field": "amount", "message": "must be greater than zero" }
+    ]
+  }
 }
 ```
 
@@ -160,7 +178,11 @@ Payment endpoint errors use the following JSON structure:
 
 ```json
 {
-  "error": "request hash mismatch for idempotency key"
+  "error": {
+    "code": "payment_conflict",
+    "message": "payment conflict",
+    "details": "the payment has already been processed"
+  }
 }
 
 {
