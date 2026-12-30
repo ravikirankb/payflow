@@ -32,6 +32,8 @@ type txBeginner interface {
 type paymentStore interface {
 	CreateTx(ctx context.Context, tx *sql.Tx, payment *model.Payment) error
 	GetByIDTx(ctx context.Context, tx *sql.Tx, id string) (*model.Payment, error)
+	UpdateStatusTx(ctx context.Context, tx *sql.Tx, paymentID string, from model.PaymentStatus, to model.PaymentStatus,
+	) (bool, error)
 }
 
 type idempotencyStore interface {
@@ -266,7 +268,7 @@ func (s *PaymentService) TransitionPayment(
 	paymentID string,
 	to model.PaymentStatus,
 ) error {
-	tx, err := s.paymentRepo.BeginTx(ctx)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
