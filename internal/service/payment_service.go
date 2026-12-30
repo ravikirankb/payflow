@@ -281,13 +281,13 @@ func (s *PaymentService) TransitionPayment(
 		return ErrInvalidPaymentTransition
 	}
 
-	status, err := s.paymentRepo.UpdateStatusTx(ctx, tx, paymentID, payment.Status, to)
+	updateTxSuccess, err := s.paymentRepo.UpdateStatusTx(ctx, tx, paymentID, payment.Status, to)
 	if err != nil {
 		return err
 	}
 
 	// database concurrency check. if there is a change in status by concurrent request show this error.
-	if !status {
+	if !updateTxSuccess {
 		return ErrPaymentStatusChanged
 	}
 
