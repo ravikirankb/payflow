@@ -137,10 +137,6 @@ func (r *PaymentRepository) GetByIDTx(ctx context.Context, tx *sql.Tx, id string
 func (r *PaymentRepository) UpdateStatusTx(ctx context.Context, tx *sql.Tx, paymentID string, from model.PaymentStatus, to model.PaymentStatus,
 ) (bool, error) {
 
-	if !model.CanTransition(from, to) {
-		return false, nil
-	}
-
 	query := `
 		UPDATE payments
 	SET status = $1
