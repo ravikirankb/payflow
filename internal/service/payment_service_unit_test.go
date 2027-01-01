@@ -86,6 +86,17 @@ func (f *fakePaymentRepo) GetByIDTx(_ context.Context, _ *sql.Tx, id string) (*m
 	return nil, sql.ErrNoRows
 }
 
+func (f *fakePaymentRepo) UpdateStatusTx(
+	_ context.Context,
+	_ *sql.Tx,
+	_ string,
+	_ model.PaymentStatus,
+	_ model.PaymentStatus,
+) (bool, error) {
+	f.log.add("payment.update_status")
+	return true, nil
+}
+
 type fakeIdemRepo struct {
 	log     *callLog
 	lookups []*model.IdempotencyKeys // returned in order, last one repeats
