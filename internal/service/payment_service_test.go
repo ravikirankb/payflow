@@ -662,7 +662,7 @@ func TestCreatePayment_ConcurrentMismatchedPayloads(t *testing.T) {
 }
 
 func TestTransitionPayment_Success(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -702,7 +702,7 @@ func TestTransitionPayment_Success(t *testing.T) {
 }
 
 func TestTransitionPayment_InvalidTransition(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -747,7 +747,7 @@ func TestTransitionPayment_InvalidTransition(t *testing.T) {
 }
 
 func TestTransitionPayment_NotFound(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -761,7 +761,7 @@ func TestTransitionPayment_NotFound(t *testing.T) {
 }
 
 func TestTransitionPayment_ConcurrentStatusChange(t *testing.T) {
-	svc, db := setupTestService(t)
+	svc, db := setupIntegrationTestService(t)
 	defer db.Close()
 
 	ctx := context.Background()
@@ -785,7 +785,7 @@ func TestTransitionPayment_ConcurrentStatusChange(t *testing.T) {
 	paymentID := payment.Payment.ID
 
 	// Transaction A reads the original PENDING status.
-	txA, err := svc.paymentRepo.BeginTx(ctx)
+	txA, err := svc.db.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatalf("begin transaction A: %v", err)
 	}
@@ -801,7 +801,7 @@ func TestTransitionPayment_ConcurrentStatusChange(t *testing.T) {
 	}
 
 	// Transaction B changes PENDING to PROCESSING and commits.
-	txB, err := svc.paymentRepo.BeginTx(ctx)
+	txB, err := svc.db.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatalf("begin transaction B: %v", err)
 	}
